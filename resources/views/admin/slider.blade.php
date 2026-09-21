@@ -409,7 +409,7 @@
                     const filePreview = document.createElement('div');
                     filePreview.className = 'file-preview';
                     filePreview.innerHTML = `
-                        <img src="/storage/${slider.image_path}" alt="${slider.title}">
+                        <img src="${slider.image_src}" alt="${slider.title}">
                         <span>Current image</span>
                     `;
                     document.getElementById('uploaded-files').appendChild(filePreview);
@@ -472,7 +472,7 @@
                         <td>${slider.id}</td>
                         <td>
                             <div class="table-image">
-                                <img src="${slider.image_path ? '/storage/' + slider.image_path : slider.image_url}" 
+                                <img src="${slider.image_src}"
                                      alt="${slider.title}">
                             </div>
                         </td>

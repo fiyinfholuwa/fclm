@@ -97,14 +97,13 @@ class AdminController extends Controller
         // Get all sliders (AJAX)
         public function getSliders()
         {
-            $sliders = HomeSlider::orderBy('display_order')->get();
+            $sliders = HomeSlider::orderBy('display_order')->get()->map(fn ($slider) => $this->sliderResponse($slider));
             return response()->json($sliders);
         }
     
         public function getSingleSlider($id)
         {
-            $sliders = HomeSlider::findOrFail($id);
-            return response()->json($sliders);
+            return response()->json($this->sliderResponse(HomeSlider::findOrFail($id)));
         }
     
         // Store new slider
@@ -124,8 +123,7 @@ class AdminController extends Controller
     
             // Handle image upload
             if ($request->hasFile('image')) {
-                $imagePath = $request->file('image')->store('sliders', 'public');
-                $data['image_path'] = $imagePath;
+                $data['image_path'] = $this->storeSliderUpload($request);
                 $data['image_url'] = null;
             } elseif ($request->filled('image_url')) {
                 $data['image_url'] = $request->image_url;
@@ -163,16 +161,15 @@ class AdminController extends Controller
             if ($request->hasFile('image')) {
                 // Delete old image if exists
                 if ($slider->image_path) {
-                    Storage::disk('public')->delete($slider->image_path);
+                    $this->deleteSliderImage($slider->image_path);
                 }
                 
-                $imagePath = $request->file('image')->store('sliders', 'public');
-                $data['image_path'] = $imagePath;
+                $data['image_path'] = $this->storeSliderUpload($request);
                 $data['image_url'] = null;
             } elseif ($request->filled('image_url')) {
                 // Delete old image if exists
                 if ($slider->image_path) {
-                    Storage::disk('public')->delete($slider->image_path);
+                    $this->deleteSliderImage($slider->image_path);
                 }
                 
                 $data['image_url'] = $request->image_url;
@@ -194,7 +191,7 @@ class AdminController extends Controller
             
             // Delete image file if exists
             if ($slider->image_path) {
-                Storage::disk('public')->delete($slider->image_path);
+                $this->deleteSliderImage($slider->image_path);
             }
             
             $slider->delete();
@@ -202,6 +199,43 @@ class AdminController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Slider deleted successfully'
+            ]);
+        }
+
+        private function storeSliderUpload(Request $request): string
+        {
+            $directory = public_path('uploads/sliders');
+
+            if (! File::isDirectory($directory)) {
+                File::makeDirectory($directory, 0755, true, true);
+            }
+
+            $file = $request->file('image');
+            $filename = uniqid('slider_', true).'.'.$file->getClientOriginalExtension();
+            $file->move($directory, $filename);
+
+            return 'uploads/sliders/'.$filename;
+        }
+
+        private function deleteSliderImage(string $path): void
+        {
+            if (str_starts_with($path, 'uploads/sliders/')) {
+                File::delete(public_path($path));
+                return;
+            }
+
+            // Keep cleanup compatible with slider images uploaded before the custom path.
+            Storage::disk('public')->delete($path);
+        }
+
+        private function sliderResponse(HomeSlider $slider): array
+        {
+            return array_merge($slider->toArray(), [
+                'image_src' => $slider->image_path
+                    ? (str_starts_with($slider->image_path, 'uploads/')
+                        ? asset($slider->image_path)
+                        : asset('storage/'.$slider->image_path))
+                    : $slider->image_url,
             ]);
         }
     
